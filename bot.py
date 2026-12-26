@@ -107,23 +107,25 @@ def construir_embed_bienvenida(member: discord.Member) -> tuple[discord.Embed, d
     emoji_puerto = resolver_emoji(guild, EMOJI_PUERTO)
 
     total_miembros = guild.member_count or len(guild.members)
-    descripcion = (
-        f"¡Bienvenido {member.mention}! Esperamos que disfrutes tu estadía en **MidasMC**.\n\n"
-        f"> • {canal_reglas}\n"
-        f"> • {canal_tickets}\n"
-        f"> • {canal_general}\n\n"
-        f"• **Te dejamos información para entrar:**\n"
-        f"> {emoji_java} **IP Java:** `{IP_JAVA}`\n"
-        f"> {emoji_bedrock} **IP Bedrock:** `{IP_BEDROCK}`\n"
-        f"> {emoji_puerto} **Puerto:** `{PUERTO_BEDROCK}`"
-    )
-
     embed = embed_base(
         guild,
-        descripcion=descripcion,
+        titulo="BIENVENIDO A MIDASMC",
+        descripcion=(
+            f"¡Hola {member.mention}! Bienvenido a **MidasMC Network**.\n"
+            f"Lee {canal_reglas}, charla en {canal_general} y abre un ticket en {canal_tickets} si necesitas ayuda."
+        ),
         footer_text=f"Miembro #{total_miembros} • MidasMC",
     )
     embed.set_thumbnail(url=member.display_avatar.url)
+    embed.add_field(
+        name="Conexión al servidor",
+        value=(
+            f"{emoji_java} **Java:** `{IP_JAVA}`\n"
+            f"{emoji_bedrock} **Bedrock:** `{IP_BEDROCK}`\n"
+            f"{emoji_puerto} **Puerto:** `{PUERTO_BEDROCK}`"
+        ),
+        inline=False,
+    )
 
     archivo = None
     if BANNER_BIENVENIDAS_PATH and os.path.exists(BANNER_BIENVENIDAS_PATH):
