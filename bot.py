@@ -87,11 +87,12 @@ def embed_base(
     titulo: str | None = None,
     descripcion: str | None = None,
     color: discord.Color = COLOR_AMBAR,
+    footer_text: str | None = None,
 ) -> discord.Embed:
     embed = discord.Embed(title=titulo, description=descripcion, color=color)
     icon_url = guild.icon.url if guild and guild.icon else None
-    embed.set_author(name="ᴍɪᴅᴀꜱᴍᴄ ɴᴇᴛᴡᴏʀᴋ", icon_url=icon_url)
-    embed.set_footer(text=f"MidasMC • {MODALIDAD_PRINCIPAL}")
+    embed.set_author(name="MIDASMC NETWORK", icon_url=icon_url)
+    embed.set_footer(text=footer_text or f"MidasMC • {MODALIDAD_PRINCIPAL}")
     return embed
 
 
@@ -105,24 +106,24 @@ def construir_embed_bienvenida(member: discord.Member) -> tuple[discord.Embed, d
     emoji_bedrock = resolver_emoji(guild, EMOJI_IP_BEDROCK)
     emoji_puerto = resolver_emoji(guild, EMOJI_PUERTO)
 
+    total_miembros = guild.member_count or len(guild.members)
+    descripcion = (
+        f"¡Bienvenido {member.mention}! Esperamos que disfrutes tu estadía en **MidasMC**.\n\n"
+        f"> • {canal_reglas}\n"
+        f"> • {canal_tickets}\n"
+        f"> • {canal_general}\n\n"
+        f"• **Te dejamos información para entrar:**\n"
+        f"> {emoji_java} **IP Java:** `{IP_JAVA}`\n"
+        f"> {emoji_bedrock} **IP Bedrock:** `{IP_BEDROCK}`\n"
+        f"> {emoji_puerto} **Puerto:** `{PUERTO_BEDROCK}`"
+    )
+
     embed = embed_base(
         guild,
-        titulo="ʙɪᴇɴᴠᴇɴɪᴅᴏ ᴀ ᴍɪᴅᴀꜱᴍᴄ",
-        descripcion=(
-            f"¡Hola {member.mention}! Bienvenido a **MidasMC Network**.\n"
-            f"Lee {canal_reglas}, charla en {canal_general} y abre un ticket en {canal_tickets} si necesitas ayuda."
-        ),
+        descripcion=descripcion,
+        footer_text=f"Miembro #{total_miembros} • MidasMC",
     )
     embed.set_thumbnail(url=member.display_avatar.url)
-    embed.add_field(
-        name="Conexión al servidor",
-        value=(
-            f"{emoji_java} **Java:** `{IP_JAVA}`\n"
-            f"{emoji_bedrock} **Bedrock:** `{IP_BEDROCK}`\n"
-            f"{emoji_puerto} **Puerto:** `{PUERTO_BEDROCK}`"
-        ),
-        inline=False,
-    )
 
     archivo = None
     if BANNER_BIENVENIDAS_PATH and os.path.exists(BANNER_BIENVENIDAS_PATH):
@@ -181,13 +182,27 @@ class CerrarTicket(ui.View):
         await interaction.channel.delete()
 
 
-async def crear_ticket(interaction: discord.Interaction, tipo: str, titulo: str, descripcion: str, color=COLOR_AMBAR):
+async def crear_ticket(
+    interaction: discord.Interaction,
+    tipo: str,
+    titulo: str,
+    descripcion: str,
+    color=COLOR_AMBAR,
+):
     guild = interaction.guild
     categoria = guild.get_channel(CATEGORIA_ID) if CATEGORIA_ID != 0 else None
     overwrites = {
         guild.default_role: discord.PermissionOverwrite(view_channel=False),
-        interaction.user: discord.PermissionOverwrite(view_channel=True, send_messages=True, read_message_history=True),
-        guild.me: discord.PermissionOverwrite(view_channel=True, send_messages=True, manage_channels=True),
+        interaction.user: discord.PermissionOverwrite(
+            view_channel=True,
+            send_messages=True,
+            read_message_history=True,
+        ),
+        guild.me: discord.PermissionOverwrite(
+            view_channel=True,
+            send_messages=True,
+            manage_channels=True,
+        ),
     }
 
     nombre_canal = f"ticket-{tipo}-{interaction.user.name}".lower()[:95]
@@ -211,7 +226,7 @@ class PanelTickets(ui.View):
         await crear_ticket(
             interaction,
             "soporte",
-            "ᴛɪᴄᴋᴇᴛ ᴅᴇ ꜱᴏᴘᴏʀᴛᴇ",
+            "TICKET DE SOPORTE",
             f"Hola {interaction.user.mention}, describe tu duda o problema en **MidasMC**.",
         )
 
@@ -220,7 +235,7 @@ class PanelTickets(ui.View):
         await crear_ticket(
             interaction,
             "reporte",
-            "ᴛɪᴄᴋᴇᴛ ᴅᴇ ʀᴇᴘᴏʀᴛᴇ",
+            "TICKET DE REPORTE",
             f"Hola {interaction.user.mention}, adjunta pruebas o clips del incidente.",
             color=COLOR_PELIGRO,
         )
@@ -252,7 +267,7 @@ async def on_member_join(member: discord.Member):
 async def verificar(ctx):
     embed = embed_base(
         ctx.guild,
-        titulo="ᴠᴇʀɪꜰɪᴄᴀᴄɪóɴ • ᴍɪᴅᴀꜱᴍᴄ",
+        titulo="VERIFICACIÓN • MIDASMC",
         description=(
             "Pulsa el botón inferior para recibir el rol **Miembro** "
             "y desbloquear el acceso completo al servidor."
@@ -266,7 +281,7 @@ async def verificar(ctx):
 async def tickets(ctx):
     embed = embed_base(
         ctx.guild,
-        titulo="ꜱᴏᴘᴏʀᴛᴇ • ᴍɪᴅᴀꜱᴍᴄ",
+        titulo="SOPORTE • MIDASMC",
         description="Selecciona una categoría para abrir tu ticket.",
     )
     await ctx.send(embed=embed, view=PanelTickets())
