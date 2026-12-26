@@ -49,8 +49,13 @@ EMOJI_IP_JAVA = "<:controlip:0>"
 EMOJI_IP_BEDROCK = "<:cable1:0>"
 EMOJI_PUERTO = "<:celular:0>"
 
-# URL directa de imagen (PNG/JPG) para el banner inferior (opcional)
+# Banner local en la raíz del repo (GitHub)
+BANNER_BIENVENIDAS_PATH = "Gemini_Generated_Image.jpeg"
 BANNER_BIENVENIDAS_URL = ""
+
+IP_JAVA = "midasmc.holy.gg"
+IP_BEDROCK = "ut07.holy.gg"
+PUERTO_BEDROCK = "5524"
 TIENDA_URL = ""
 MODALIDAD_PRINCIPAL = "FullPvP"
 ESTADO_BOT = "midasmc.holy.gg • FullPvP"
@@ -77,12 +82,57 @@ def resolver_emoji(guild: discord.Guild, valor: str) -> str:
     return f":{nombre}:"
 
 
-def embed_base(guild: discord.Guild | None, titulo: str | None = None, descripcion: str | None = None) -> discord.Embed:
-    embed = discord.Embed(title=titulo, description=descripcion, color=COLOR_AMBAR)
+def embed_base(
+    guild: discord.Guild | None,
+    titulo: str | None = None,
+    descripcion: str | None = None,
+    color: discord.Color = COLOR_AMBAR,
+) -> discord.Embed:
+    embed = discord.Embed(title=titulo, description=descripcion, color=color)
     icon_url = guild.icon.url if guild and guild.icon else None
     embed.set_author(name="ᴍɪᴅᴀꜱᴍᴄ ɴᴇᴛᴡᴏʀᴋ", icon_url=icon_url)
     embed.set_footer(text=f"MidasMC • {MODALIDAD_PRINCIPAL}")
     return embed
+
+
+def construir_embed_bienvenida(member: discord.Member) -> tuple[discord.Embed, discord.File | None]:
+    guild = member.guild
+    canal_reglas = formato_canal(guild, CANAL_REGLAS_ID, "reglas")
+    canal_tickets = formato_canal(guild, CANAL_TICKETS_ID, "tickets")
+    canal_general = formato_canal(guild, CANAL_GENERAL_ID, "general")
+
+    emoji_java = resolver_emoji(guild, EMOJI_IP_JAVA)
+    emoji_bedrock = resolver_emoji(guild, EMOJI_IP_BEDROCK)
+    emoji_puerto = resolver_emoji(guild, EMOJI_PUERTO)
+
+    embed = embed_base(
+        guild,
+        titulo="ʙɪᴇɴᴠᴇɴɪᴅᴏ ᴀ ᴍɪᴅᴀꜱᴍᴄ",
+        descripcion=(
+            f"¡Hola {member.mention}! Bienvenido a **MidasMC Network**.\n"
+            f"Lee {canal_reglas}, charla en {canal_general} y abre un ticket en {canal_tickets} si necesitas ayuda."
+        ),
+    )
+    embed.set_thumbnail(url=member.display_avatar.url)
+    embed.add_field(
+        name="Conexión al servidor",
+        value=(
+            f"{emoji_java} **Java:** `{IP_JAVA}`\n"
+            f"{emoji_bedrock} **Bedrock:** `{IP_BEDROCK}`\n"
+            f"{emoji_puerto} **Puerto:** `{PUERTO_BEDROCK}`"
+        ),
+        inline=False,
+    )
+
+    archivo = None
+    if BANNER_BIENVENIDAS_PATH and os.path.exists(BANNER_BIENVENIDAS_PATH):
+        nombre_archivo = os.path.basename(BANNER_BIENVENIDAS_PATH)
+        archivo = discord.File(BANNER_BIENVENIDAS_PATH, filename=nombre_archivo)
+        embed.set_image(url=f"attachment://{nombre_archivo}")
+    elif BANNER_BIENVENIDAS_URL:
+        embed.set_image(url=BANNER_BIENVENIDAS_URL)
+
+    return embed, archivo
 
 
 class RolMiembro(ui.View):
@@ -116,19 +166,6 @@ class RolMiembro(ui.View):
         )
 
 
-@bot.command()
-async def verificar(ctx):
-    embed = embed_base(
-        ctx.guild,
-        titulo="ᴠᴇʀɪꜰɪᴄᴀᴄɪóɴ • ᴍɪᴅᴀꜱᴍᴄ",
-        description=(
-            "Pulsa el botón inferior para recibir el rol **Miembro** "
-            "y desbloquear el acceso completo al servidor."
-        ),
-    )
-    await ctx.send(embed=embed, view=RolMiembro())
-
-
 class CerrarTicket(ui.View):
     def __init__(self):
         super().__init__(timeout=None)
@@ -144,8 +181,110 @@ class CerrarTicket(ui.View):
         await interaction.channel.delete()
 
 
-async def crear_ticket(interaction, tipo, titulo, descripcion, color=COLOR_AMBAR):
+async def crear_ticket(interaction: discord.Interaction, tipo: str, titulo: str, descripcion: str, color=COLOR_AMBAR):
     guild = interaction.guild
     categoria = guild.get_channel(CATEGORIA_ID) if CATEGORIA_ID != 0 else None
     overwrites = {
-        guild.default_role: discord.PermissionOverwrite
+        guild.default_role: discord.PermissionOverwrite(view_channel=False),
+        interaction.user: discord.PermissionOverwrite(view_channel=True, send_messages=True, read_message_history=True),
+        guild.me: discord.PermissionOverwrite(view_channel=True, send_messages=True, manage_channels=True),
+    }
+
+    nombre_canal = f"ticket-{tipo}-{interaction.user.name}".lower()[:95]
+    canal = await guild.create_text_channel(
+        name=nombre_canal,
+        category=categoria,
+        overwrites=overwrites,
+    )
+
+    embed = embed_base(guild, titulo=titulo, descripcion=descripcion, color=color)
+    await canal.send(content=interaction.user.mention, embed=embed, view=CerrarTicket())
+    await interaction.response.send_message(f"Ticket creado en {canal.mention}.", ephemeral=True)
+
+
+class PanelTickets(ui.View):
+    def __init__(self):
+        super().__init__(timeout=None)
+
+    @ui.button(label="Soporte", style=discord.ButtonStyle.primary, custom_id="ticket_soporte")
+    async def soporte(self, interaction: discord.Interaction, button: ui.Button):
+        await crear_ticket(
+            interaction,
+            "soporte",
+            "ᴛɪᴄᴋᴇᴛ ᴅᴇ ꜱᴏᴘᴏʀᴛᴇ",
+            f"Hola {interaction.user.mention}, describe tu duda o problema en **MidasMC**.",
+        )
+
+    @ui.button(label="Reporte", style=discord.ButtonStyle.danger, custom_id="ticket_reporte")
+    async def reporte(self, interaction: discord.Interaction, button: ui.Button):
+        await crear_ticket(
+            interaction,
+            "reporte",
+            "ᴛɪᴄᴋᴇᴛ ᴅᴇ ʀᴇᴘᴏʀᴛᴇ",
+            f"Hola {interaction.user.mention}, adjunta pruebas o clips del incidente.",
+            color=COLOR_PELIGRO,
+        )
+
+
+@bot.event
+async def on_ready():
+    bot.add_view(RolMiembro())
+    bot.add_view(CerrarTicket())
+    bot.add_view(PanelTickets())
+    await bot.change_presence(activity=discord.Game(name=ESTADO_BOT))
+    print(f"Conectado como {bot.user}")
+
+
+@bot.event
+async def on_member_join(member: discord.Member):
+    canal = member.guild.get_channel(CANAL_BIENVENIDAS_ID)
+    if not canal:
+        return
+
+    embed, archivo = construir_embed_bienvenida(member)
+    if archivo:
+        await canal.send(content=member.mention, embed=embed, file=archivo)
+    else:
+        await canal.send(content=member.mention, embed=embed)
+
+
+@bot.command()
+async def verificar(ctx):
+    embed = embed_base(
+        ctx.guild,
+        titulo="ᴠᴇʀɪꜰɪᴄᴀᴄɪóɴ • ᴍɪᴅᴀꜱᴍᴄ",
+        description=(
+            "Pulsa el botón inferior para recibir el rol **Miembro** "
+            "y desbloquear el acceso completo al servidor."
+        ),
+    )
+    await ctx.send(embed=embed, view=RolMiembro())
+
+
+@bot.command()
+@commands.has_permissions(administrator=True)
+async def tickets(ctx):
+    embed = embed_base(
+        ctx.guild,
+        titulo="ꜱᴏᴘᴏʀᴛᴇ • ᴍɪᴅᴀꜱᴍᴄ",
+        description="Selecciona una categoría para abrir tu ticket.",
+    )
+    await ctx.send(embed=embed, view=PanelTickets())
+
+
+@bot.command()
+@commands.has_permissions(administrator=True)
+async def testbienvenida(ctx, miembro: discord.Member | None = None):
+    objetivo = miembro or ctx.author
+    embed, archivo = construir_embed_bienvenida(objetivo)
+    if archivo:
+        await ctx.send(embed=embed, file=archivo)
+    else:
+        await ctx.send(embed=embed)
+
+
+TOKEN = os.environ.get("DISCORD_TOKEN") or os.environ.get("TOKEN")
+if not TOKEN:
+    raise RuntimeError("Falta configurar DISCORD_TOKEN (o TOKEN) en las variables de entorno.")
+
+bot.run(TOKEN)
